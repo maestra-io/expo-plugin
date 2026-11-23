@@ -66,9 +66,22 @@ async function registerForPushNotificationsAsync(): Promise<string | undefined> 
     handleRegistrationError(`${e}`);
   }
 }
+// Overrides come from the git-ignored example.config.json via app.config.js (extra.maestra).
+function readMaestraOverride(key: 'domain' | 'iosEndpointId' | 'androidEndpointId'): string | undefined {
+  const maestra: unknown = Constants.expoConfig?.extra?.maestra;
+  if (typeof maestra !== 'object' || maestra === null || !(key in maestra)) {
+    return undefined;
+  }
+  const value: unknown = maestra[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
 const configuration = {
-  domain: 'api.maestra.io',
-  endpointId: Platform.OS === 'ios' ? 'YourProject.IosExpo' : 'YourProject.AndroidExpo',
+  domain: readMaestraOverride('domain') ?? 'api.maestra.io',
+  endpointId:
+    Platform.OS === 'ios'
+      ? readMaestraOverride('iosEndpointId') ?? 'YourProject.IosExpo'
+      : readMaestraOverride('androidEndpointId') ?? 'YourProject.AndroidExpo',
   subscribeCustomerIfCreated: true,
   shouldCreateCustomer: true,
 };
