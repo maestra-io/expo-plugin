@@ -2,6 +2,7 @@
   "name": "maestra-expo-plugin",
   "version": "2.0.0",
   "target-version": "2.0.0",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "app.plugin.js",
   "react-native": "build/runtime/index.js",
   "types": "build/index.d.ts",
