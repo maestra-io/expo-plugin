@@ -1,0 +1,90 @@
+import * as path from "path";
+import * as fs from "fs";
+import { BUNDLE_ID, listFiles, prebuild, silenceConsole } from "./prebuild";
+import * as api from "../src";
+import { isMaestraPush } from "../src/runtime";
+import { LEGACY_BRAND, LEGACY_ENTITLEMENT_GROUP_PREFIX } from "../src/helpers/legacyNames";
+
+silenceConsole();
+
+describe("public API", () => {
+    test("exports Maestra-named entry points", () => {
+        expect(Object.keys(api).sort()).toEqual(
+            ["MaestraPushProviders", "isMaestraPush", "validatePluginProps", "withMaestra", "withMaestraAndroid", "withMaestraIos"].sort()
+        );
+        expect(api.MaestraPushProviders).toEqual({ Firebase: "firebase" });
+    });
+
+    test("app.plugin.js resolves to withMaestra from the build output", () => {
+        const source = fs.readFileSync(path.join(__dirname, "..", "app.plugin.js"), "utf8");
+        expect(source).toContain('require("./build/withMaestra").default');
+    });
+
+    test("package is published as maestra-expo-plugin", () => {
+        const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+        expect(pkg.name).toBe("maestra-expo-plugin");
+    });
+});
+
+describe("isMaestraPush", () => {
+    test("detects an iOS push by uniqueKey in the trigger payload", () => {
+        const notification = { request: { trigger: { payload: { uniqueKey: "abc" } }, content: { data: {} } } };
+        expect(isMaestraPush(notification)).toBe(true);
+        expect(isMaestraPush({ notification, actionIdentifier: "default" })).toBe(true);
+    });
+
+    test("detects an Android push by uniq_push_key in the content data", () => {
+        const notification = { request: { trigger: null, content: { data: { uniq_push_key: "abc" } } } };
+        expect(isMaestraPush(notification)).toBe(true);
+        expect(isMaestraPush({ notification })).toBe(true);
+    });
+
+    test("rejects other notifications and non-objects", () => {
+        expect(isMaestraPush({ request: { trigger: { payload: {} }, content: { data: { other: 1 } } } })).toBe(false);
+        expect(isMaestraPush(null)).toBe(false);
+        expect(isMaestraPush("push")).toBe(false);
+    });
+});
+
+describe("prop validation", () => {
+    test("names the plugin in errors", () => {
+        expect(() => api.validatePluginProps({ unknownProp: true } as any)).toThrow(
+            /^Maestra Expo Plugin: Unknown property "unknownProp"/
+        );
+        expect(() => api.validatePluginProps({ androidPushProviders: ["apns"] } as any)).toThrow(
+            'Maestra Expo Plugin: \'androidPushProviders\' contains invalid provider "apns". Valid providers are: firebase.'
+        );
+    });
+
+    test("accepts iosLegacyAppGroup only as a boolean", () => {
+        expect(() => api.validatePluginProps({ iosLegacyAppGroup: false })).not.toThrow();
+        expect(() => api.validatePluginProps({ iosLegacyAppGroup: "no" } as any)).toThrow(
+            "Maestra Expo Plugin: 'iosLegacyAppGroup' must be a boolean."
+        );
+    });
+});
+
+describe("generated native projects", () => {
+    test("mention the old brand only in the legacy App Group", async () => {
+        const result = await prebuild({
+            androidPushProviders: ["firebase"],
+            googleServicesFilePath: "./credentials/google-services.json",
+            androidChannelId: "channel_id",
+            smallIcon: "./assets/notification_icon.xml",
+            smallIconAccentColor: "#5DA600",
+            usedExpoNotification: true,
+            nativeRequestPermission: true,
+        });
+        const allowed = [`<string>${LEGACY_ENTITLEMENT_GROUP_PREFIX}.${BUNDLE_ID}</string>`];
+        const brand = new RegExp(LEGACY_BRAND, "i");
+        const offending: string[] = [];
+        for (const file of [...listFiles(path.join(result.root, "ios")), ...listFiles(path.join(result.root, "android"))]) {
+            fs.readFileSync(file, "utf8")
+                .split("\n")
+                .filter((line) => brand.test(line) && !allowed.includes(line.trim()))
+                .forEach((line) => offending.push(`${path.relative(result.root, file)}: ${line.trim()}`));
+        }
+        expect(offending).toEqual([]);
+        expect(JSON.stringify(result.config.extra).match(new RegExp(LEGACY_BRAND, "gi"))?.length).toBe(2);
+    });
+});
