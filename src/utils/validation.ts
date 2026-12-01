@@ -97,6 +97,8 @@ export function validatePluginProps(props: MaestraPluginProps): void {
   validateStringProp(props.iosNceFilePath, "iosNceFilePath");
   validateStringProp(props.iosAppGroupId, "iosAppGroupId");
   validateBooleanProp(props.iosLegacyAppGroup, "iosLegacyAppGroup");
+  validateStringProp(props.iosDeploymentTarget, "iosDeploymentTarget");
+  validateStringProp(props.iosDevTeam, "iosDevTeam");
   
   validateUnknownProps(props);
 }
