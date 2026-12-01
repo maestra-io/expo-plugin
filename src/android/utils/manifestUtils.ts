@@ -1,6 +1,5 @@
-import { AndroidConfig } from "@expo/config-plugins";
+import { AndroidConfig } from "expo/config-plugins";
 import * as fs from "fs";
-import * as path from "path";
 import { REGEX_CAPTURE_GROUPS } from "../../helpers/androidConstants";
 
 export const extractPackageName = (buildGradlePath: string): string | null => {

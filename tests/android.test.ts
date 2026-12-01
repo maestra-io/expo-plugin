@@ -1,4 +1,4 @@
-import { AndroidConfig } from "@expo/config-plugins";
+import { AndroidConfig } from "expo/config-plugins";
 import * as path from "path";
 import { ANDROID_PACKAGE, prebuild, silenceConsole } from "./prebuild";
 

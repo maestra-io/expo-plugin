@@ -27,6 +27,6 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile --non-interactive
       # `build` is plain tsc, so it doubles as the typecheck of src.
-      # No `yarn lint`: the repo has no eslint.config.js, so ESLint 9 exits with an error.
       - run: yarn build
+      - run: yarn lint
       - run: yarn test --ci

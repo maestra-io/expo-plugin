@@ -1,4 +1,4 @@
-import { ConfigPlugin, withInfoPlist } from "@expo/config-plugins";
+import { ConfigPlugin, withInfoPlist } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import { 
     BG_TASK_DB_CLEAN_APP_PROCESSING_SUFFIX, 

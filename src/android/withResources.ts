@@ -1,6 +1,6 @@
-import { ConfigPlugin, withAndroidManifest, withDangerousMod } from "@expo/config-plugins";
+import { ConfigPlugin, withDangerousMod } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
-import { addManifestMetaData, withErrorHandling, logWarning } from "./utils";
+import { withErrorHandling } from "./utils";
 import { copyNotificationIcon, writeMaestraStringsResources, writeMaestraColorResource } from "./utils/resourceUtils";
 
 export const withResources: ConfigPlugin<MaestraPluginProps> = (config, props = {}) => {

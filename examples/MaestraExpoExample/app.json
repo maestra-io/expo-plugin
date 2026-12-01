@@ -37,7 +37,7 @@
           "androidChannelId": "expo_channel_id",
           "androidChannelName": "expo_name",
           "androidChannelDescription": "expo_description",
-          "smallIcon": "./assets/icon_mb.png",
+          "smallIcon": "./assets/icon_maestra.png",
           "smallIconAccentColor": "#5DA600",
           "iosMode": "production",
           "usedExpoNotification": true

@@ -1,4 +1,4 @@
-import { ConfigPlugin, withAppBuildGradle } from "@expo/config-plugins";
+import { ConfigPlugin } from "expo/config-plugins";
 import { withMaestraAndroid } from "./withMaestraAndroid";
 import { withMaestraIos } from "./withMaestraIos";
 import { validatePluginProps } from "./utils/validation";

@@ -1,4 +1,4 @@
-import { ConfigPlugin, withAppBuildGradle } from "@expo/config-plugins";
+import { ConfigPlugin, withAppBuildGradle } from "expo/config-plugins";
 import type { MaestraPluginProps, MaestraPushProvider } from "../maestraTypes";
 import { ANDROID_CONSTANTS } from "../helpers/androidConstants";
 
@@ -21,7 +21,6 @@ export const addMaestraDependencies: ConfigPlugin<MaestraPluginProps> = (config,
     }
     
     return withAppBuildGradle(config, (buildGradle) => {
-        const contents = buildGradle.modResults.contents;
         const dependencies = providersToAdd.map(provider => `    ${ANDROID_CONSTANTS.IMPLEMENTATION} '${libraryMap[provider as MaestraPushProvider]}'`).join('\n');
         buildGradle.modResults.contents = buildGradle.modResults.contents.replace(
             /(\s*)dependencies\s*\{/,

@@ -1,4 +1,4 @@
-import { ConfigPlugin, withEntitlementsPlist } from "@expo/config-plugins";
+import { ConfigPlugin, withEntitlementsPlist } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import { 
     APS_ENV_ENTITLEMENT_KEY, 

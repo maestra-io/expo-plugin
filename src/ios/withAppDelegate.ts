@@ -1,4 +1,4 @@
-import { ConfigPlugin, withAppDelegate } from "@expo/config-plugins";
+import { ConfigPlugin, withAppDelegate } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import { 
     IOS_IMPORT_RN_SDK, 
@@ -18,8 +18,8 @@ import {
 } from "../helpers/iosConstants";
 
 const IMPORT_BLOCK_REGEX = /^(import\s+.*\n)+/;
-const CLASS_DECLARATION_REGEX = /(public\s+)?class\s+AppDelegate\s*:\s*([^\{\n]+)/;
-const CLASS_BODY_REGEX = /(public\s+)?class\s+AppDelegate\b[^\{]*\{/;
+const CLASS_DECLARATION_REGEX = /(public\s+)?class\s+AppDelegate\s*:\s*([^{\n]+)/;
+const CLASS_BODY_REGEX = /(public\s+)?class\s+AppDelegate\b[^{]*\{/;
 const DID_FINISH_LAUNCHING_REGEX = /(public\s+)?override\s+func\s+application\([\s\S]*?didFinishLaunchingWithOptions[\s\S]*?\)/;
 
 function addImports(contents: string, useExpoNotifications: boolean): string {
@@ -141,8 +141,7 @@ function ensureDidFinishLaunching(contents: string, nativeRequestPermission: boo
 function addMethodToClass(
     contents: string, 
     methodSignature: string, 
-    methodToAdd: string, 
-    logMessage: string
+    methodToAdd: string
 ): string {
     const classRange = getAppDelegateBodyRange(contents);
     if (!classRange) {
@@ -160,8 +159,7 @@ function ensureRequestPermissionMethod(contents: string): string {
     return addMethodToClass(
         contents,
         IOS_METHOD_REQUEST_PERMISSIONS_SIGNATURE,
-        IOS_METHOD_REQUEST_PERMISSIONS,
-        "add onRequestPushNotifications method to AppDelegate"
+        IOS_METHOD_REQUEST_PERMISSIONS
     );
 }
 

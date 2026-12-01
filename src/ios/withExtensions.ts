@@ -1,9 +1,8 @@
-import { ConfigPlugin, withXcodeProject } from "@expo/config-plugins";
+import { ConfigPlugin, withXcodeProject } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import * as fs from "fs";
 import * as path from "path";
 import {
-    ENTITLEMENT_GROUP_DEFAULT,
     IOS_NSE_ENTITLEMENTS_FILENAME,
     IOS_NSE_FILENAME_DEFAULT,
     IOS_NSE_INFO_PLIST_FILENAME,
@@ -374,7 +373,7 @@ function setTargetBuildSetting(project: any, targetUuid: string, key: string, va
     const configurations = project.pbxXCBuildConfigurationSection();
     const nativeTargets = project.pbxNativeTargetSection();
 
-    const needsQuotes = /[,\s]/.test(value) || !value.match(/^[A-Za-z0-9._\-\/]+$/);
+    const needsQuotes = /[,\s]/.test(value) || !value.match(/^[A-Za-z0-9._\-/]+$/);
     const formattedValue = (needsQuotes && !value.startsWith('"')) ? `"${value}"` : value;
 
     let buildConfigListId: string | null = null;

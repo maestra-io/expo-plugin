@@ -75,8 +75,6 @@ extension AppDelegate: NotificationDelegate {
 }
 `;
 export const POD_MAESTRA_LINE: string = "pod 'Maestra'";
-export const POD_MAESTRA_LOGGER_LINE: string = "pod 'MaestraLogger'";
-export const POD_MAESTRA_COMMON_LINE: string = "pod 'MaestraCommon'";
 export const POD_MAESTRA_NOTIFICATIONS_LINE: string = "pod 'MaestraNotifications'";
 export const PODFILE_ANCHOR_PREPARE_RN: string = "prepare_react_native_project!";
 

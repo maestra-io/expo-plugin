@@ -1,5 +1,5 @@
 import plist from "@expo/plist";
-import { IOSConfig } from "@expo/config-plugins";
+import { IOSConfig } from "expo/config-plugins";
 import { BUNDLE_ID, prebuild, silenceConsole } from "./prebuild";
 import { LEGACY_ENTITLEMENT_GROUP_PREFIX } from "../src/helpers/legacyNames";
 
@@ -61,7 +61,7 @@ describe("iOS, with expo-notifications and native permission request", () => {
 
     test("Podfile adds the Maestra pod to the app and MaestraNotifications to both extension targets", () => {
         const podfile = result.read("ios/Podfile");
-        expect(podfile).toMatch(/target 'HelloWorld' do\n  use_expo_modules!\n    pod 'Maestra'\n/);
+        expect(podfile).toMatch(/target 'HelloWorld' do\n {2}use_expo_modules!\n {4}pod 'Maestra'\n/);
         for (const target of [NSE, NCE]) {
             expect(podfile).toMatch(new RegExp(`target '${target}' do\\n[^\\n]*use_frameworks![^\\n]*\\n  pod 'MaestraNotifications'\\nend`));
         }

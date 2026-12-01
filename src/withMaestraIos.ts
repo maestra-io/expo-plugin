@@ -1,4 +1,4 @@
-import { ConfigPlugin } from "@expo/config-plugins";
+import { ConfigPlugin } from "expo/config-plugins";
 import type { MaestraPluginProps } from "./maestraTypes";
 import withMaestraInfoPlist from "./ios/withInfoPlist";
 import withMaestraEntitlements from "./ios/withEntitlements";

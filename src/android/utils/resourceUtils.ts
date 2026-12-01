@@ -51,7 +51,7 @@ const upsertResourceLines = (filePath: string, lines: string[]): void => {
     ensureResourceFile(filePath);
     const original = fs.readFileSync(filePath, { encoding: "utf8" });
     const resourceNames = lines.map((line) => {
-        const match = line.match(/name=\"([^\"]+)\"/);
+        const match = line.match(/name="([^"]+)"/);
         return match ? match[1] : null;
     }).filter(Boolean) as string[];
 
@@ -59,7 +59,7 @@ const upsertResourceLines = (filePath: string, lines: string[]): void => {
         .split("\n")
         .filter((line) => {
             if (!line.includes("name=")) return true;
-            const match = line.match(/name=\"([^\"]+)\"/);
+            const match = line.match(/name="([^"]+)"/);
             if (!match) return true;
             return !resourceNames.includes(match[1]);
         });
@@ -118,7 +118,7 @@ export const writeMaestraColorResource = async (
         logWarning("write colors.xml", "no color provided, skipping update");
         return false;
     }
-    const entry = `    <color name=\"maestra_default_notification_color\">${escapeXml(iconColor)}</color>`;
+    const entry = `    <color name="maestra_default_notification_color">${escapeXml(iconColor)}</color>`;
 
     const resDir = getAndroidResDir(androidProjectRoot);
     const colorsPath = path.join(resDir, VALUES_DIR_NAME, COLORS_FILE_NAME);

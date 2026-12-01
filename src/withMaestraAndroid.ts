@@ -1,4 +1,4 @@
-import { ConfigPlugin } from "@expo/config-plugins";
+import { ConfigPlugin } from "expo/config-plugins";
 import { MaestraPushProviders } from "./maestraTypes";
 import type { MaestraPluginProps } from "./maestraTypes";
 import { withFirebase } from "./android/withFirebase";

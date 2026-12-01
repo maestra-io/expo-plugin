@@ -1,4 +1,4 @@
-import { ConfigPlugin, withAppBuildGradle, withDangerousMod, withProjectBuildGradle } from "@expo/config-plugins";
+import { ConfigPlugin, withAppBuildGradle, withDangerousMod, withProjectBuildGradle } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import { ANDROID_CONSTANTS } from "../helpers/androidConstants";
 import { copyServiceJsonFile, addClasspathDependency, addPluginToGradle, withErrorHandling, logWarning } from "./utils";

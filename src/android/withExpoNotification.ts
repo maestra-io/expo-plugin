@@ -3,11 +3,10 @@ import {
     withAndroidManifest,
     withAppBuildGradle,
     withDangerousMod,
-} from "@expo/config-plugins";
+} from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import { ANDROID_CONSTANTS } from "../helpers/androidConstants";
 import {
-    extractPackageName,
     removeServiceFromManifest,
     addServiceToManifest,
     ensureToolsNamespace,

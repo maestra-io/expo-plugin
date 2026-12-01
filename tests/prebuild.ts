@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { compileModsAsync } from "@expo/config-plugins";
+import { compileModsAsync } from "expo/config-plugins";
 import type { ExpoConfig } from "@expo/config-types";
 import withMaestra from "../src/withMaestra";
 import type { MaestraPluginProps } from "../src/maestraTypes";

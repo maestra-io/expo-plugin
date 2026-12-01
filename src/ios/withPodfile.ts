@@ -1,8 +1,8 @@
-import { ConfigPlugin, withDangerousMod } from "@expo/config-plugins";
+import { ConfigPlugin, withDangerousMod } from "expo/config-plugins";
 import type { MaestraPluginProps } from "../maestraTypes";
 import * as fs from "fs";
 import * as path from "path";
-import { POD_MAESTRA_LINE, POD_MAESTRA_LOGGER_LINE, POD_MAESTRA_COMMON_LINE, POD_MAESTRA_NOTIFICATIONS_LINE, PODFILE_ANCHOR_PREPARE_RN, IOS_TARGET_NSE_NAME, IOS_TARGET_NCE_NAME } from "../helpers/iosConstants";
+import { POD_MAESTRA_LINE, POD_MAESTRA_NOTIFICATIONS_LINE, PODFILE_ANCHOR_PREPARE_RN, IOS_TARGET_NSE_NAME, IOS_TARGET_NCE_NAME } from "../helpers/iosConstants";
 
 type PodfileContent = string;
 
@@ -10,7 +10,7 @@ const TARGET_REGEX = /^target\s+'[^']+'\s+do\s*\n/m;
 const USE_EXPO_MODULES_REGEX = /^\s*use_expo_modules!\s*$/m;
 const USE_FRAMEWORKS_LINE = "  use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']";
 
-const withMaestraPodfile: ConfigPlugin<MaestraPluginProps> = (config, props = {}) => {
+const withMaestraPodfile: ConfigPlugin<MaestraPluginProps> = (config) => {
     return withDangerousMod(config, [
         "ios",
         async (c) => {
@@ -18,7 +18,7 @@ const withMaestraPodfile: ConfigPlugin<MaestraPluginProps> = (config, props = {}
             if (!fs.existsSync(podfilePath)) return c;
             
             const source = fs.readFileSync(podfilePath, "utf8");
-            const updated = applyPodfileTransformations(source, props);
+            const updated = applyPodfileTransformations(source);
             
             if (updated !== source) {
                 fs.writeFileSync(podfilePath, updated, "utf8");
@@ -30,7 +30,7 @@ const withMaestraPodfile: ConfigPlugin<MaestraPluginProps> = (config, props = {}
 
 export default withMaestraPodfile;
 
-function applyPodfileTransformations(podfile: PodfileContent, props: MaestraPluginProps): PodfileContent {
+function applyPodfileTransformations(podfile: PodfileContent): PodfileContent {
     const transformations = [
         insertMaestraNotificationsTarget,
         insertMaestraContentTarget,
@@ -43,8 +43,7 @@ function applyPodfileTransformations(podfile: PodfileContent, props: MaestraPlug
 function insertTargetIfMissing(
     podfile: PodfileContent,
     targetName: string,
-    podLine: string,
-    logMessage: string
+    podLine: string
 ): PodfileContent {
     const targetHeader = `target '${targetName}' do`;
     if (podfile.includes(targetHeader)) {
@@ -109,8 +108,7 @@ function insertMaestraNotificationsTarget(podfile: PodfileContent): PodfileConte
     return insertTargetIfMissing(
         podfile,
         IOS_TARGET_NSE_NAME,
-        POD_MAESTRA_NOTIFICATIONS_LINE,
-        "add NSE target to Podfile as separate target"
+        POD_MAESTRA_NOTIFICATIONS_LINE
     );
 }
 
@@ -118,8 +116,7 @@ function insertMaestraContentTarget(podfile: PodfileContent): PodfileContent {
     return insertTargetIfMissing(
         podfile,
         IOS_TARGET_NCE_NAME,
-        POD_MAESTRA_NOTIFICATIONS_LINE,
-        "add NCE target to Podfile as separate target"
+        POD_MAESTRA_NOTIFICATIONS_LINE
     );
 }
 
