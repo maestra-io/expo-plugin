@@ -1,0 +1,104 @@
+import type { MaestraPluginProps } from "../maestraTypes";
+
+const MAESTRA_PLUGIN_PROPS = [
+  "androidPushProviders",
+  "googleServicesFilePath",
+  "androidChannelId",
+  "androidChannelName",
+  "androidChannelDescription",
+  "smallIcon",
+  "smallIconAccentColor",
+  "nativeRequestPermission",
+  "iosNseFilePath",
+  "iosNceFilePath",
+  "iosMode",
+  "iosAppGroupId",
+  "iosLegacyAppGroup",
+  "iosDeploymentTarget",
+  "iosDevTeam",
+  "usedExpoNotification",
+] as const;
+
+const VALID_ANDROID_PROVIDERS = ["firebase"] as const;
+const VALID_IOS_MODES = ["development", "production"] as const;
+
+function validateStringProp(value: unknown, propName: string): void {
+  if (value && typeof value !== "string") {
+    throw new Error(`Maestra Expo Plugin: '${propName}' must be a string.`);
+  }
+}
+
+function validateBooleanProp(value: unknown, propName: string): void {
+  if (value === undefined || value === null) {
+    return;
+  }
+  if (typeof value !== "boolean") {
+    throw new Error(`Maestra Expo Plugin: '${propName}' must be a boolean.`);
+  }
+}
+
+function validateAndroidPushProviders(providers: unknown): void {
+  if (!providers) {
+    return;
+  }
+  
+  if (!Array.isArray(providers)) {
+    throw new Error("Maestra Expo Plugin: 'androidPushProviders' must be an array.");
+  }
+  
+  for (const provider of providers) {
+    if (!VALID_ANDROID_PROVIDERS.includes(provider as any)) {
+      throw new Error(
+        `Maestra Expo Plugin: 'androidPushProviders' contains invalid provider "${provider}". ` +
+        `Valid providers are: ${VALID_ANDROID_PROVIDERS.join(", ")}.`
+      );
+    }
+  }
+}
+
+function validateIosMode(mode: unknown): void {
+  if (!mode) {
+    return;
+  }
+  
+  if (!VALID_IOS_MODES.includes(mode as any)) {
+    throw new Error(
+      `Maestra Expo Plugin: 'iosMode' must be either "development" or "production". Got: "${mode}".`
+    );
+  }
+}
+
+function validateUnknownProps(props: MaestraPluginProps): void {
+  const inputProps = Object.keys(props);
+  
+  for (const prop of inputProps) {
+    if (!MAESTRA_PLUGIN_PROPS.includes(prop as any)) {
+      throw new Error(
+        `Maestra Expo Plugin: Unknown property "${prop}". ` +
+        `Valid properties are: ${MAESTRA_PLUGIN_PROPS.join(", ")}.`
+      );
+    }
+  }
+}
+
+export function validatePluginProps(props: MaestraPluginProps): void {
+  validateAndroidPushProviders(props.androidPushProviders);
+  validateIosMode(props.iosMode);
+  
+  validateStringProp(props.googleServicesFilePath, "googleServicesFilePath");
+  validateStringProp(props.androidChannelId, "androidChannelId");
+  validateStringProp(props.androidChannelName, "androidChannelName");
+  validateStringProp(props.androidChannelDescription, "androidChannelDescription");
+  validateStringProp(props.smallIcon, "smallIcon");
+  validateStringProp(props.smallIconAccentColor, "smallIconAccentColor");
+  validateBooleanProp(props.nativeRequestPermission, "nativeRequestPermission");
+  validateBooleanProp(props.usedExpoNotification, "usedExpoNotification");
+  validateStringProp(props.iosNseFilePath, "iosNseFilePath");
+  validateStringProp(props.iosNceFilePath, "iosNceFilePath");
+  validateStringProp(props.iosAppGroupId, "iosAppGroupId");
+  validateBooleanProp(props.iosLegacyAppGroup, "iosLegacyAppGroup");
+  validateStringProp(props.iosDeploymentTarget, "iosDeploymentTarget");
+  validateStringProp(props.iosDevTeam, "iosDevTeam");
+  
+  validateUnknownProps(props);
+}

@@ -1,0 +1,9 @@
+{
+  "owner": "your-expo-account",
+  "easProjectId": "00000000-0000-0000-0000-000000000000",
+  "iosBundleIdentifier": "com.example.maestra.expo",
+  "androidPackage": "com.example.maestra.expo",
+  "domain": "api.maestra.io",
+  "iosEndpointId": "YourProject.IosExpo",
+  "androidEndpointId": "YourProject.AndroidExpo"
+}

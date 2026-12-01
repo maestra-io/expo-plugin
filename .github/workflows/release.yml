@@ -1,0 +1,57 @@
+name: release
+
+# Plain semver tags (2.0.1, 2.1.0-rc), same convention as the native ios-sdk / android-sdk repos.
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+
+# A second push of the same tag must not race the first publish.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write  # npm trusted publishing (OIDC); no npm token exists for this package
+
+jobs:
+  publish:
+    # Public repo: the org's RunsOn runner group does not serve public repositories.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No registry-url: publishConfig.registry already points at npmjs, and OIDC needs no .npmrc token.
+      # No cache: a poisoned cache in a job holding an OIDC token could publish arbitrary code.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check tag matches package.json version
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_NAME" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - name: Check npm supports trusted publishing
+        run: |
+          node -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number)
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)))
+            if (!ok) { console.error(`npm ${process.argv[1]} < 11.5.1, OIDC publish would fail`); process.exit(1) }
+          ' "$(npm --version)"
+      - run: yarn install --frozen-lockfile --non-interactive
+      # build/ is gitignored and there is no prepare/prepack script, so publish ships whatever this step emits.
+      - run: yarn build
+      - run: yarn test --ci
+      # Without an explicit dist-tag a prerelease would become `latest` for every consumer.
+      # --provenance is explicit so a publish from a still-private repo fails instead of shipping unattested.
+      - name: Publish
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then dist_tag=next; else dist_tag=latest; fi
+          npm publish --provenance --access public --tag "$dist_tag"
