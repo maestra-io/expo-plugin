@@ -46,8 +46,7 @@ jobs:
             if (!ok) { console.error(`npm ${process.argv[1]} < 11.5.1, OIDC publish would fail`); process.exit(1) }
           ' "$(npm --version)"
       - run: yarn install --frozen-lockfile --non-interactive
-      # build/ is gitignored and there is no prepare/prepack script, so publish ships whatever this step emits.
-      - run: yarn build
+      # Tests run against src/, not build/; npm publish rebuilds build/ through the prepack script.
       - run: yarn test --ci
       # Without an explicit dist-tag a prerelease would become `latest` for every consumer.
       # --provenance is explicit so a publish from a still-private repo fails instead of shipping unattested.

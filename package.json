@@ -20,10 +20,14 @@
     "test": "jest",
     "build": "rimraf build && tsc",
     "clean": "rimraf build",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "prepack": "npm run build"
   },
   "keywords": [],
-  "repository": "https://github.com/maestra-io/expo-plugin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maestra-io/expo-plugin.git"
+  },
   "author": "Maestra <support@maestra.io>",
   "bugs": {
     "url": "https://github.com/maestra-io/expo-plugin/issues"
