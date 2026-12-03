@@ -94,7 +94,8 @@ describe("Android, Firebase with expo-notifications", () => {
         expect(gradle).toContain("implementation 'io.maestra:mobile-sdk'");
         expect(gradle).toContain("implementation 'io.maestra:maestra-firebase'");
         expect(gradle).toContain("implementation 'io.maestra:maestra-sdk-starter-core'");
-        expect(gradle).toContain("implementation 'com.google.firebase:firebase-messaging'");
+        // Versioned: AGP 9 fails the release build on a versionless line; matches Firebase BoM 33.7.0.
+        expect(gradle).toContain("implementation 'com.google.firebase:firebase-messaging:24.1.0'");
     });
 
     test("MaestraExpoFirebaseService is generated in the app package and routes to MaestraCoreStarter", () => {

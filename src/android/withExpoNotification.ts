@@ -23,7 +23,7 @@ const EXPO_NOTIFICATION_DEPENDENCIES = [
     "io.maestra:mobile-sdk",
     "io.maestra:maestra-firebase",
     "io.maestra:maestra-sdk-starter-core",
-    "com.google.firebase:firebase-messaging",
+    ANDROID_CONSTANTS.FIREBASE_MESSAGING_DEPENDENCY,
 ];
 
 const resolveServiceSourceContent = (): string | null => {
