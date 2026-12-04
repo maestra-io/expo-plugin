@@ -18,7 +18,7 @@ export type MaestraPluginProps = {
     iosNseFilePath?: string;
     iosNceFilePath?: string;
     iosAppGroupId?: string;
-    iosLegacyAppGroup?: boolean;
+    iosLegacyAppGroup?: string;
     nativeRequestPermission?: boolean;
     usedExpoNotification?: boolean;
 };

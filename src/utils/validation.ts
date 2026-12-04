@@ -21,6 +21,7 @@ const MAESTRA_PLUGIN_PROPS = [
 
 const VALID_ANDROID_PROVIDERS = ["firebase"] as const;
 const VALID_IOS_MODES = ["development", "production"] as const;
+const LEGACY_APP_GROUP_REGEX = /^group\.[^\s,]+$/;
 
 function validateStringProp(value: unknown, propName: string): void {
   if (value && typeof value !== "string") {
@@ -34,6 +35,19 @@ function validateBooleanProp(value: unknown, propName: string): void {
   }
   if (typeof value !== "boolean") {
     throw new Error(`Maestra Expo Plugin: '${propName}' must be a boolean.`);
+  }
+}
+
+// The SDK reads this id from the MaestraLegacyAppGroup Info.plist key; a typo would silently skip the data migration.
+function validateLegacyAppGroup(value: unknown): void {
+  if (value === undefined) {
+    return;
+  }
+  if (typeof value !== "string" || !LEGACY_APP_GROUP_REGEX.test(value)) {
+    throw new Error(
+      "Maestra Expo Plugin: 'iosLegacyAppGroup' must be the full id of the App Group the app used before, " +
+      `starting with "group." (for example "group.com.example.app"). Got: ${JSON.stringify(value)}.`
+    );
   }
 }
 
@@ -96,7 +110,7 @@ export function validatePluginProps(props: MaestraPluginProps): void {
   validateStringProp(props.iosNseFilePath, "iosNseFilePath");
   validateStringProp(props.iosNceFilePath, "iosNceFilePath");
   validateStringProp(props.iosAppGroupId, "iosAppGroupId");
-  validateBooleanProp(props.iosLegacyAppGroup, "iosLegacyAppGroup");
+  validateLegacyAppGroup(props.iosLegacyAppGroup);
   validateStringProp(props.iosDeploymentTarget, "iosDeploymentTarget");
   validateStringProp(props.iosDevTeam, "iosDevTeam");
   
