@@ -276,11 +276,14 @@ ${members}}
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("Maestra.shared.track(.universalLink(userActivity))"));
     });
 
-    test("warns and leaves a single-expression override with an implicit return", () => {
+    test.each([
+        ["no comment", ""],
+        ["a comment mentioning return", " // return result"],
+    ])("warns and leaves a single-expression override with an implicit return and %s", (_, comment) => {
         const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
         const source = appDelegateWith(`
   override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-    super.application(application, continue: userActivity, restorationHandler: restorationHandler)
+    super.application(application, continue: userActivity, restorationHandler: restorationHandler)${comment}
   }
 `);
         const result = applySwiftModifications(source, false, false);

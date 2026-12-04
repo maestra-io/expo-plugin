@@ -202,7 +202,7 @@ function ensureUniversalLinkTracking(contents: string): string {
         }
         // Prepending a statement to a single-expression body would drop its implicit return.
         const body = contents.slice(range.bodyStart, range.bodyEnd).trim();
-        if (body !== "" && !RETURN_KEYWORD_REGEX.test(body)) {
+        if (body !== "" && !RETURN_KEYWORD_REGEX.test(body.replace(SWIFT_COMMENT_REGEX, ""))) {
             logWarning(
                 "withAppDelegate",
                 `AppDelegate overrides application(_:continue:restorationHandler:) with an implicit return; ${MANUAL_UNIVERSAL_LINK_TRACKING}`
