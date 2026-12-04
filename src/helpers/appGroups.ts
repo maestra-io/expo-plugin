@@ -1,9 +1,6 @@
 import type { MaestraPluginProps } from "../maestraTypes";
-import { LEGACY_ENTITLEMENT_GROUP_PREFIX } from "./legacyNames";
 
-export function legacyAppGroupIds(bundleId: string | undefined, props: MaestraPluginProps): string[] {
-    if (props.iosAppGroupId || !bundleId || props.iosLegacyAppGroup === false) {
-        return [];
-    }
-    return [`${LEGACY_ENTITLEMENT_GROUP_PREFIX}.${bundleId}`];
+// The App Group the app used before group.io.maestra.<bundleId>; listed next to it only when the app opts in.
+export function legacyAppGroupIds(props: MaestraPluginProps): string[] {
+    return props.iosLegacyAppGroup ? [props.iosLegacyAppGroup] : [];
 }

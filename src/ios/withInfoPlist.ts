@@ -6,6 +6,7 @@ import {
     BG_TASK_GD_APP_REFRESH_SUFFIX, 
     BG_TASK_PREFIX, 
     INFO_PLIST_KEY_BG_TASKS, 
+    INFO_PLIST_KEY_LEGACY_APP_GROUP, 
     INFO_PLIST_KEY_UI_BACKGROUND_MODES, 
     UI_BACKGROUND_MODE_FETCH, 
     UI_BACKGROUND_MODE_PROCESSING, 
@@ -15,11 +16,17 @@ import { logWarning } from "../utils/errorUtils";
 
 type InfoPlistDictionary = Record<string, unknown>;
 
-const withMaestraInfoPlist: ConfigPlugin<MaestraPluginProps> = (config) => {
+const withMaestraInfoPlist: ConfigPlugin<MaestraPluginProps> = (config, props = {}) => {
     return withInfoPlist(config, (c) => {
         const info = c.modResults as unknown as InfoPlistDictionary;
         addBackgroundModesToInfoPlist(info);
         addBackgroundTasksToInfoPlist(info, c.ios?.bundleIdentifier);
+        if (props.iosLegacyAppGroup) {
+            info[INFO_PLIST_KEY_LEGACY_APP_GROUP] = props.iosLegacyAppGroup;
+        } else {
+            // A key from an earlier prebuild must not outlive the option.
+            delete info[INFO_PLIST_KEY_LEGACY_APP_GROUP];
+        }
         return c;
     });
 };

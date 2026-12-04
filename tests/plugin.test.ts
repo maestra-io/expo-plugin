@@ -1,9 +1,9 @@
 import * as path from "path";
 import * as fs from "fs";
-import { BUNDLE_ID, listFiles, prebuild, silenceConsole } from "./prebuild";
+import { listFiles, prebuild, silenceConsole } from "./prebuild";
 import * as api from "../src";
 import { isMaestraPush } from "../src/runtime";
-import { LEGACY_BRAND, LEGACY_ENTITLEMENT_GROUP_PREFIX } from "../src/helpers/legacyNames";
+import { LEGACY_BRAND } from "../src/helpers/legacyNames";
 
 silenceConsole();
 
@@ -56,16 +56,19 @@ describe("prop validation", () => {
         );
     });
 
-    test("accepts iosLegacyAppGroup only as a boolean", () => {
-        expect(() => api.validatePluginProps({ iosLegacyAppGroup: false })).not.toThrow();
-        expect(() => api.validatePluginProps({ iosLegacyAppGroup: "no" } as any)).toThrow(
-            "Maestra Expo Plugin: 'iosLegacyAppGroup' must be a boolean."
-        );
+    test("accepts iosLegacyAppGroup only as an App Group id", () => {
+        expect(() => api.validatePluginProps({})).not.toThrow();
+        expect(() => api.validatePluginProps({ iosLegacyAppGroup: "group.com.example.app" })).not.toThrow();
+        for (const invalid of ["", "  ", "com.example.app", "group.", "group.a b", true, false]) {
+            expect(() => api.validatePluginProps({ iosLegacyAppGroup: invalid } as any)).toThrow(
+                /^Maestra Expo Plugin: 'iosLegacyAppGroup' must be the full id of the App Group/
+            );
+        }
     });
 });
 
 describe("generated native projects", () => {
-    test("mention the old brand only in the legacy App Group", async () => {
+    test("never mention the old brand without iosLegacyAppGroup", async () => {
         const result = await prebuild({
             androidPushProviders: ["firebase"],
             googleServicesFilePath: "./credentials/google-services.json",
@@ -75,16 +78,15 @@ describe("generated native projects", () => {
             usedExpoNotification: true,
             nativeRequestPermission: true,
         });
-        const allowed = [`<string>${LEGACY_ENTITLEMENT_GROUP_PREFIX}.${BUNDLE_ID}</string>`];
         const brand = new RegExp(LEGACY_BRAND, "i");
         const offending: string[] = [];
         for (const file of [...listFiles(path.join(result.root, "ios")), ...listFiles(path.join(result.root, "android"))]) {
             fs.readFileSync(file, "utf8")
                 .split("\n")
-                .filter((line) => brand.test(line) && !allowed.includes(line.trim()))
+                .filter((line) => brand.test(line))
                 .forEach((line) => offending.push(`${path.relative(result.root, file)}: ${line.trim()}`));
         }
         expect(offending).toEqual([]);
-        expect(JSON.stringify(result.config.extra).match(new RegExp(LEGACY_BRAND, "gi"))?.length).toBe(2);
+        expect(JSON.stringify(result.config.extra)).not.toMatch(brand);
     });
 });

@@ -18,7 +18,7 @@ const withMaestraEntitlements: ConfigPlugin<MaestraPluginProps> = (config, props
         const bundleId = c.ios?.bundleIdentifier;
         
         setApsEnvironment(entitlements, props.iosMode);
-        setAppGroups(entitlements, bundleId, props.iosAppGroupId, legacyAppGroupIds(bundleId, props));
+        setAppGroups(entitlements, bundleId, props.iosAppGroupId, legacyAppGroupIds(props));
         return c;
     });
 };

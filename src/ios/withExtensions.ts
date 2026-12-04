@@ -20,7 +20,11 @@ import {
     IOS_TARGET_NCE_NAME,
     IOS_MIN_DEPLOYMENT_TARGET_DEFAULT,
     ENTITLEMENT_GROUP_PREFIX,
+    INFO_PLIST_KEY_LEGACY_APP_GROUP,
+    IOS_SDK_PRODUCT_NOTIFICATIONS_SERVICE,
+    IOS_SDK_PRODUCT_NOTIFICATIONS_CONTENT,
 } from "../helpers/iosConstants";
+import { linkMaestraPackageProducts } from "./swiftPackages";
 import { logWarning } from "../utils/errorUtils";
 import { legacyAppGroupIds } from "../helpers/appGroups";
 
@@ -43,7 +47,7 @@ const withMaestraExtensions: ConfigPlugin<MaestraPluginProps> = (config, props =
                 return c;
             }
 
-            const appGroupIds = [determineAppGroupId(props.iosAppGroupId, appBundleId), ...legacyAppGroupIds(appBundleId, props)];
+            const appGroupIds = [determineAppGroupId(props.iosAppGroupId, appBundleId), ...legacyAppGroupIds(props)];
             const deploymentTarget = determineDeploymentTarget(props, c, c.modResults as any);
             const developmentTeam = (c as any).ios?.appleTeamId || (props as any).iosDevTeam || "";
 
@@ -80,6 +84,11 @@ const withMaestraExtensions: ConfigPlugin<MaestraPluginProps> = (config, props =
                 frameworks: ["UserNotifications.framework", "UserNotificationsUI.framework"],
             });
 
+            linkMaestraPackageProducts(project, [
+                { targetName: IOS_TARGET_NSE_NAME, productName: IOS_SDK_PRODUCT_NOTIFICATIONS_SERVICE },
+                { targetName: IOS_TARGET_NCE_NAME, productName: IOS_SDK_PRODUCT_NOTIFICATIONS_CONTENT },
+            ]);
+
             return c;
         } catch (e) {
             logWarning("withExtensions", "Unable to configure Notification Extensions", { error: String(e) });
@@ -101,6 +110,7 @@ function prepareExtensionFiles(
     projectRoot: string,
     customFilePath: string | undefined,
     appGroupIds: string[],
+    legacyAppGroup: string | undefined,
     config: ExtensionFilesConfig
 ): void {
     const extensionDir = path.join(iosRoot, config.targetName);
@@ -115,7 +125,7 @@ function prepareExtensionFiles(
     );
     fs.writeFileSync(path.join(extensionDir, config.swiftFilename), swiftContent, "utf8");
     
-    const plistContent = readFileFromSupport(path.join(supportDir, config.plistFilename));
+    const plistContent = addLegacyAppGroupKey(readFileFromSupport(path.join(supportDir, config.plistFilename)), legacyAppGroup);
     writeIfChanged(path.join(extensionDir, config.plistFilename), plistContent);
     
     const entitlementsTemplate = readFileFromSupportOrTemplate(
@@ -132,7 +142,7 @@ function prepareNseFiles(
     props: MaestraPluginProps,
     appGroupIds: string[]
 ): void {
-    prepareExtensionFiles(iosRoot, projectRoot, props.iosNseFilePath, appGroupIds, {
+    prepareExtensionFiles(iosRoot, projectRoot, props.iosNseFilePath, appGroupIds, props.iosLegacyAppGroup, {
         targetName: IOS_TARGET_NSE_NAME,
         swiftFilename: IOS_NSE_FILENAME_DEFAULT,
         plistFilename: IOS_NSE_INFO_PLIST_FILENAME,
@@ -147,13 +157,28 @@ function prepareNceFiles(
     props: MaestraPluginProps,
     appGroupIds: string[]
 ): void {
-    prepareExtensionFiles(iosRoot, projectRoot, (props as any).iosNceFilePath, appGroupIds, {
+    prepareExtensionFiles(iosRoot, projectRoot, props.iosNceFilePath, appGroupIds, props.iosLegacyAppGroup, {
         targetName: IOS_TARGET_NCE_NAME,
         swiftFilename: IOS_NCE_FILENAME_DEFAULT,
         plistFilename: IOS_NCE_INFO_PLIST_FILENAME,
         entitlementsFilename: IOS_NCE_ENTITLEMENTS_FILENAME,
         entitlementsTemplate: IOS_NCE_ENTITLEMENTS_PLIST_TEMPLATE,
     });
+}
+
+// Each extension reads MaestraLegacyAppGroup from its own Info.plist, so the key goes into all of them.
+function addLegacyAppGroupKey(plist: string, legacyAppGroup: string | undefined): string {
+    if (!legacyAppGroup) {
+        return plist;
+    }
+    return plist.replace(
+        /<\/dict>\s*<\/plist>\s*$/,
+        `  <key>${INFO_PLIST_KEY_LEGACY_APP_GROUP}</key>\n  <string>${escapeXml(legacyAppGroup)}</string>\n</dict>\n</plist>\n`
+    );
+}
+
+function escapeXml(value: string): string {
+    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function fillAppGroups(template: string, appGroupIds: string[]): string {
@@ -415,7 +440,10 @@ function findTargetByName(project: any, name: string): any | null {
     for (const key in targets) {
         const t = targets[key];
         if (typeof t !== "object") continue;
-        if (t.name === name || t.productName === name) return t;
+        // A re-parsed project keeps the quotes the writer put around these names.
+        const targetName = String(t.name).replace(/^"(.*)"$/, "$1");
+        const productName = String(t.productName).replace(/^"(.*)"$/, "$1");
+        if (targetName === name || productName === name) return t;
     }
     return null;
 }

@@ -13,6 +13,8 @@ const FIXTURE_DIR = path.join(__dirname, "fixtures", "expo-template-55");
 export const BUNDLE_ID = "io.maestra.test.expo";
 export const ANDROID_PACKAGE = "com.helloworld";
 
+type Platform = "ios" | "android";
+
 export type PrebuildResult = {
     root: string;
     config: ExpoConfig;
@@ -33,11 +35,15 @@ function writeProjectInputs(root: string): void {
     );
 }
 
-export async function prebuild(props: MaestraPluginProps, platforms: ("ios" | "android")[] = ["ios", "android"]): Promise<PrebuildResult> {
+export async function prebuild(props: MaestraPluginProps, platforms: Platform[] = ["ios", "android"]): Promise<PrebuildResult> {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "maestra-expo-plugin-"));
     fs.cpSync(FIXTURE_DIR, root, { recursive: true });
     writeProjectInputs(root);
+    return runMods(root, props, platforms);
+}
 
+// Runs the plugin over the native projects already in `root`, like `expo prebuild` without --clean.
+export async function runMods(root: string, props: MaestraPluginProps, platforms: Platform[]): Promise<PrebuildResult> {
     let config: ExpoConfig = {
         name: "HelloWorld",
         slug: "hello-world",

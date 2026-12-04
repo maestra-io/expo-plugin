@@ -85,9 +85,14 @@ extension AppDelegate: NotificationDelegate {
   }
 }
 `;
-export const POD_MAESTRA_LINE: string = "pod 'Maestra'";
-export const POD_MAESTRA_NOTIFICATIONS_LINE: string = "pod 'MaestraNotifications'";
-export const PODFILE_ANCHOR_PREPARE_RN: string = "prepare_react_native_project!";
+export const INFO_PLIST_KEY_LEGACY_APP_GROUP: string = "MaestraLegacyAppGroup";
+
+// The iOS SDK ships through Swift Package Manager only. Same URL as the spm_dependency in maestra-sdk's
+// podspec, so Xcode sees one package identity across the app project and Pods.xcodeproj.
+export const IOS_SDK_PACKAGE_URL: string = "https://github.com/maestra-io/ios-sdk.git";
+export const IOS_SDK_PACKAGE_MIN_VERSION: string = "4.0.0";
+export const IOS_SDK_PRODUCT_NOTIFICATIONS_SERVICE: string = "MaestraNotificationsService";
+export const IOS_SDK_PRODUCT_NOTIFICATIONS_CONTENT: string = "MaestraNotificationsContent";
 
 export const IOS_NSE_PRODUCT_BUNDLE_ID_SUFFIX: string = ".MaestraNotificationServiceExtension";
 export const IOS_NSE_PRODUCT_NAME: string = "MaestraNotificationServiceExtension";

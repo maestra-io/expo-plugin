@@ -1,18 +1,25 @@
 import plist from "@expo/plist";
 import { IOSConfig } from "expo/config-plugins";
-import { BUNDLE_ID, prebuild, silenceConsole } from "./prebuild";
-import { LEGACY_ENTITLEMENT_GROUP_PREFIX } from "../src/helpers/legacyNames";
+import * as fs from "fs";
+import * as path from "path";
+import { BUNDLE_ID, prebuild, runMods, silenceConsole } from "./prebuild";
 import { applySwiftModifications } from "../src/ios/withAppDelegate";
+import { removeLegacyMaestraPods } from "../src/ios/withPodfile";
+import { linkMaestraPackageProducts } from "../src/ios/swiftPackages";
 
 silenceConsole();
 
 const NEW_GROUP = `group.io.maestra.${BUNDLE_ID}`;
-const LEGACY_GROUP = `${LEGACY_ENTITLEMENT_GROUP_PREFIX}.${BUNDLE_ID}`;
+const LEGACY_GROUP = "group.com.example.legacy";
 const NSE = "MaestraNotificationServiceExtension";
 const NCE = "MaestraNotificationContentExtension";
 
 const APP_ENTITLEMENTS = "ios/HelloWorld/HelloWorld.entitlements";
 const APP_GROUPS_KEY = "com.apple.security.application-groups";
+const APP_INFO_PLIST = "ios/HelloWorld/Info.plist";
+const PBXPROJ = "ios/HelloWorld.xcodeproj/project.pbxproj";
+const LEGACY_KEY = "MaestraLegacyAppGroup";
+const SDK_URL = "https://github.com/maestra-io/ios-sdk.git";
 
 function parsePlist(contents: string): Record<string, any> {
     return plist.parse(contents) as Record<string, any>;
@@ -40,10 +47,16 @@ describe("iOS, with expo-notifications and native permission request", () => {
         ]);
     });
 
-    test("app entitlements carry aps-environment and the new App Group before the legacy one", () => {
+    test("app entitlements carry aps-environment and only the new App Group", () => {
         const entitlements = parsePlist(result.read(APP_ENTITLEMENTS));
         expect(entitlements["aps-environment"]).toBe("production");
-        expect(entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP, LEGACY_GROUP]);
+        expect(entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP]);
+    });
+
+    test("no Info.plist gets MaestraLegacyAppGroup without iosLegacyAppGroup", () => {
+        for (const file of [APP_INFO_PLIST, `ios/${NSE}/Info.plist`, `ios/${NCE}/Info.plist`]) {
+            expect(parsePlist(result.read(file))[LEGACY_KEY]).toBeUndefined();
+        }
     });
 
     test("AppDelegate imports Maestra and configures it with launch options", () => {
@@ -68,11 +81,31 @@ describe("iOS, with expo-notifications and native permission request", () => {
         expect(appDelegate.match(/continue userActivity: NSUserActivity/g)).toHaveLength(1);
     });
 
-    test("Podfile adds the Maestra pod to the app and MaestraNotifications to both extension targets", () => {
+    test("Podfile gets no Maestra pods and no extension targets", () => {
         const podfile = result.read("ios/Podfile");
-        expect(podfile).toMatch(/target 'HelloWorld' do\n {2}use_expo_modules!\n {4}pod 'Maestra'\n/);
+        expect(podfile).not.toMatch(/pod 'Maestra/);
         for (const target of [NSE, NCE]) {
-            expect(podfile).toMatch(new RegExp(`target '${target}' do\\n[^\\n]*use_frameworks![^\\n]*\\n  pod 'MaestraNotifications'\\nend`));
+            expect(podfile).not.toContain(`target '${target}'`);
+        }
+    });
+
+    test("Xcode project references the iOS SDK package and links one product per extension", () => {
+        const project = IOSConfig.XcodeUtils.getPbxproj(result.root);
+        const objects = project.hash.project.objects;
+        const packages = entriesOf(objects.XCRemoteSwiftPackageReference);
+        expect(packages).toHaveLength(1);
+        const [packageUuid, pkg] = packages[0];
+        expect(pkg.repositoryURL).toBe(`"${SDK_URL}"`);
+        expect(pkg.requirement).toEqual({ kind: "upToNextMajorVersion", minimumVersion: "4.0.0" });
+
+        const rootProject = entriesOf(objects.PBXProject)[0][1];
+        expect(rootProject.packageReferences.map((r: any) => r.value)).toEqual([packageUuid]);
+
+        expect(linkedProducts(objects, NSE)).toEqual(["MaestraNotificationsService"]);
+        expect(linkedProducts(objects, NCE)).toEqual(["MaestraNotificationsContent"]);
+        expect(linkedProducts(objects, "HelloWorld")).toEqual([]);
+        for (const [, dependency] of entriesOf(objects.XCSwiftPackageProductDependency)) {
+            expect(dependency.package).toBe(packageUuid);
         }
     });
 
@@ -93,10 +126,10 @@ describe("iOS, with expo-notifications and native permission request", () => {
         expect(nceInfo.NSExtension.NSExtensionAttributes.UNNotificationExtensionCategory).toBe("MaestraCategoryIdentifier");
     });
 
-    test("extension entitlements list the new and the legacy App Group", () => {
+    test("extension entitlements list only the new App Group", () => {
         for (const target of [NSE, NCE]) {
             const entitlements = parsePlist(result.read(`ios/${target}/${target}.entitlements`));
-            expect(entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP, LEGACY_GROUP]);
+            expect(entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP]);
         }
     });
 
@@ -121,17 +154,96 @@ describe("iOS, with expo-notifications and native permission request", () => {
         }
     });
 
-    test("EAS credentials describe both extensions with both App Groups", () => {
+    test("EAS credentials describe both extensions with the App Group", () => {
         const extra = result.config.extra as any;
         const appExtensions = extra.eas.build.experimental.ios.appExtensions;
         expect(appExtensions).toEqual([
-            { targetName: NSE, bundleIdentifier: `${BUNDLE_ID}.${NSE}`, entitlements: { [APP_GROUPS_KEY]: [NEW_GROUP, LEGACY_GROUP] } },
-            { targetName: NCE, bundleIdentifier: `${BUNDLE_ID}.${NCE}`, entitlements: { [APP_GROUPS_KEY]: [NEW_GROUP, LEGACY_GROUP] } },
+            { targetName: NSE, bundleIdentifier: `${BUNDLE_ID}.${NSE}`, entitlements: { [APP_GROUPS_KEY]: [NEW_GROUP] } },
+            { targetName: NCE, bundleIdentifier: `${BUNDLE_ID}.${NCE}`, entitlements: { [APP_GROUPS_KEY]: [NEW_GROUP] } },
         ]);
         expect(extra.eas.ios.targets).toEqual({
             [NSE]: { bundleIdentifier: `${BUNDLE_ID}.${NSE}` },
             [NCE]: { bundleIdentifier: `${BUNDLE_ID}.${NCE}` },
         });
+    });
+});
+
+function entriesOf(section: Record<string, any> | undefined): [string, any][] {
+    return Object.entries(section ?? {}).filter(([key, value]) => !key.endsWith("_comment") && typeof value === "object");
+}
+
+// Product names a target links through its Frameworks phase; each must also be a package product dependency.
+function linkedProducts(objects: Record<string, any>, targetName: string): string[] {
+    const target = entriesOf(objects.PBXNativeTarget).find(([, t]) => String(t.name).replace(/"/g, "") === targetName)?.[1];
+    const dependencyIds: string[] = (target.packageProductDependencies ?? []).map((r: any) => r.value);
+    const frameworksPhase = target.buildPhases
+        .map((r: any) => objects.PBXFrameworksBuildPhase[r.value])
+        .find((phase: any) => phase !== undefined);
+    const linked = frameworksPhase.files
+        .map((r: any) => objects.PBXBuildFile[r.value].productRef)
+        .filter((ref: string | undefined) => ref !== undefined);
+    expect([...linked].sort()).toEqual([...dependencyIds].sort());
+    return linked.map((ref: string) => objects.XCSwiftPackageProductDependency[ref].productName);
+}
+
+describe("iOS Swift package wiring", () => {
+    test("a second prebuild over the same project leaves the Xcode project unchanged", async () => {
+        const first = await prebuild({}, ["ios"]);
+        const pbxproj = first.read(PBXPROJ);
+        const second = await runMods(first.root, {}, ["ios"]);
+        expect(second.read(PBXPROJ)).toBe(pbxproj);
+        expect(pbxproj.match(/isa = XCRemoteSwiftPackageReference;/g)).toHaveLength(1);
+        expect(pbxproj.match(/isa = XCSwiftPackageProductDependency;/g)).toHaveLength(2);
+    });
+
+    test("reuses a package reference with the same repository under another spelling", async () => {
+        const result = await prebuild({}, ["ios"]);
+        const project = IOSConfig.XcodeUtils.getPbxproj(result.root);
+        const objects = project.hash.project.objects;
+        const [oldUuid, pkg] = entriesOf(objects.XCRemoteSwiftPackageReference)[0];
+        pkg.repositoryURL = '"https://github.com/Maestra-io/ios-sdk/"';
+        objects.PBXProject[entriesOf(objects.PBXProject)[0][0]].packageReferences = [{ value: oldUuid }];
+        for (const [, target] of entriesOf(objects.PBXNativeTarget)) {
+            delete target.packageProductDependencies;
+        }
+
+        linkMaestraPackageProducts(project, [{ targetName: NSE, productName: "MaestraNotificationsService" }]);
+        linkMaestraPackageProducts(project, [{ targetName: NSE, productName: "MaestraNotificationsService" }]);
+
+        expect(entriesOf(objects.XCRemoteSwiftPackageReference).map(([uuid]) => uuid)).toEqual([oldUuid]);
+        const nse = entriesOf(objects.PBXNativeTarget).find(([, t]) => String(t.name).replace(/"/g, "") === NSE)?.[1];
+        expect(nse.packageProductDependencies).toHaveLength(1);
+        expect(objects.XCSwiftPackageProductDependency[nse.packageProductDependencies[0].value].package).toBe(oldUuid);
+    });
+
+    test("removes the pods plugin 2.x put into the Podfile", () => {
+        const fixturePodfile = fs.readFileSync(path.join(__dirname, "fixtures", "expo-template-55", "ios", "Podfile"), "utf8");
+        const extensionTarget = (name: string) =>
+            `target '${name}' do\n  use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']\n  pod 'MaestraNotifications'\nend\n\n`;
+        const legacy = fixturePodfile
+            .replace(/^target 'HelloWorld' do\n/m, `${extensionTarget(NSE)}${extensionTarget(NCE)}target 'HelloWorld' do\n`)
+            .replace(/^( {2}use_expo_modules!\n)/m, "$1    pod 'Maestra'\n");
+        expect(legacy).not.toBe(fixturePodfile);
+        expect(removeLegacyMaestraPods(legacy)).toBe(fixturePodfile);
+        expect(removeLegacyMaestraPods(fixturePodfile)).toBe(fixturePodfile);
+    });
+
+    test("leaves an extension target block someone edited in the Podfile", () => {
+        const edited = `target '${NSE}' do\n  pod 'CustomDependency'\n  pod 'MaestraNotifications'\nend\n\n`;
+        expect(removeLegacyMaestraPods(edited)).toBe(edited);
+    });
+
+    test("links the product to a target matched by its product name", async () => {
+        const result = await prebuild({}, ["ios"]);
+        const project = IOSConfig.XcodeUtils.getPbxproj(result.root);
+        const objects = project.hash.project.objects;
+        const [, nse] = entriesOf(objects.PBXNativeTarget).find(([, t]) => String(t.name).replace(/"/g, "") === NSE) ?? [];
+        nse.name = "PushService";
+        delete nse.packageProductDependencies;
+
+        linkMaestraPackageProducts(project, [{ targetName: NSE, productName: "MaestraNotificationsService" }]);
+
+        expect(nse.packageProductDependencies).toHaveLength(1);
     });
 });
 
@@ -148,16 +260,27 @@ describe("iOS, plain UNUserNotificationCenter setup", () => {
 });
 
 describe("iOS App Group options", () => {
-    test("iosLegacyAppGroup: false leaves only the new App Group", async () => {
-        const result = await prebuild({ iosLegacyAppGroup: false }, ["ios"]);
-        expect(parsePlist(result.read(APP_ENTITLEMENTS))[APP_GROUPS_KEY]).toEqual([NEW_GROUP]);
+    test("iosLegacyAppGroup adds the group to all entitlements and MaestraLegacyAppGroup to all Info.plists", async () => {
+        const result = await prebuild({ iosLegacyAppGroup: LEGACY_GROUP }, ["ios"]);
+        expect(parsePlist(result.read(APP_ENTITLEMENTS))[APP_GROUPS_KEY]).toEqual([NEW_GROUP, LEGACY_GROUP]);
+        expect(parsePlist(result.read(APP_INFO_PLIST))[LEGACY_KEY]).toBe(LEGACY_GROUP);
         for (const target of [NSE, NCE]) {
-            expect(parsePlist(result.read(`ios/${target}/${target}.entitlements`))[APP_GROUPS_KEY]).toEqual([NEW_GROUP]);
+            expect(parsePlist(result.read(`ios/${target}/${target}.entitlements`))[APP_GROUPS_KEY]).toEqual([NEW_GROUP, LEGACY_GROUP]);
+            const info = parsePlist(result.read(`ios/${target}/Info.plist`));
+            expect(info[LEGACY_KEY]).toBe(LEGACY_GROUP);
+            expect(info.NSExtension).toBeDefined();
         }
         const appExtensions = (result.config.extra as any).eas.build.experimental.ios.appExtensions;
         for (const ext of appExtensions) {
-            expect(ext.entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP]);
+            expect(ext.entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP, LEGACY_GROUP]);
         }
+    });
+
+    test("removing iosLegacyAppGroup drops MaestraLegacyAppGroup from the app Info.plist on the next prebuild", async () => {
+        const first = await prebuild({ iosLegacyAppGroup: LEGACY_GROUP }, ["ios"]);
+        expect(parsePlist(first.read(APP_INFO_PLIST))[LEGACY_KEY]).toBe(LEGACY_GROUP);
+        const second = await runMods(first.root, {}, ["ios"]);
+        expect(parsePlist(second.read(APP_INFO_PLIST))[LEGACY_KEY]).toBeUndefined();
     });
 
     test("a custom iosAppGroupId replaces the derived groups", async () => {

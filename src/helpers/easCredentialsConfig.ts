@@ -16,7 +16,7 @@ export function configureMaestraEasCredentials(config: ExpoConfig, props: Maestr
     return config.extra || {};
   }
 
-  const appGroups = [`${ENTITLEMENT_GROUP_PREFIX}.${bundleIdentifier}`, ...legacyAppGroupIds(bundleIdentifier, props)];
+  const appGroups = [`${ENTITLEMENT_GROUP_PREFIX}.${bundleIdentifier}`, ...legacyAppGroupIds(props)];
   
   return {
     ...config.extra,
