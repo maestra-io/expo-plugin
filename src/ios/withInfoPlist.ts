@@ -23,6 +23,9 @@ const withMaestraInfoPlist: ConfigPlugin<MaestraPluginProps> = (config, props = 
         addBackgroundTasksToInfoPlist(info, c.ios?.bundleIdentifier);
         if (props.iosLegacyAppGroup) {
             info[INFO_PLIST_KEY_LEGACY_APP_GROUP] = props.iosLegacyAppGroup;
+        } else {
+            // A key from an earlier prebuild must not outlive the option.
+            delete info[INFO_PLIST_KEY_LEGACY_APP_GROUP];
         }
         return c;
     });

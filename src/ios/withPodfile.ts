@@ -10,8 +10,15 @@ import { IOS_TARGET_NSE_NAME, IOS_TARGET_NCE_NAME } from "../helpers/iosConstant
 // the SDK next to the SPM one. Remove exactly what 2.x inserted.
 const LEGACY_APP_POD_REGEX = /^ {4}pod 'Maestra'\n/m;
 
+// The exact line 2.x wrote above the pod, so a block someone edited is left alone.
+const LEGACY_USE_FRAMEWORKS_LINE =
+    "  use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']";
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 function legacyExtensionTargetRegex(targetName: string): RegExp {
-    return new RegExp(`^target '${targetName}' do\\n[^\\n]*\\n {2}pod 'MaestraNotifications'\\nend\\n\\n?`, "m");
+    const useFrameworks = escapeRegExp(LEGACY_USE_FRAMEWORKS_LINE);
+    return new RegExp(`^target '${targetName}' do\\n${useFrameworks}\\n {2}pod 'MaestraNotifications'\\nend\\n\\n?`, "m");
 }
 
 const withMaestraPodfile: ConfigPlugin<MaestraPluginProps> = (config) => {

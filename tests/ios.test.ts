@@ -227,6 +227,24 @@ describe("iOS Swift package wiring", () => {
         expect(removeLegacyMaestraPods(legacy)).toBe(fixturePodfile);
         expect(removeLegacyMaestraPods(fixturePodfile)).toBe(fixturePodfile);
     });
+
+    test("leaves an extension target block someone edited in the Podfile", () => {
+        const edited = `target '${NSE}' do\n  pod 'CustomDependency'\n  pod 'MaestraNotifications'\nend\n\n`;
+        expect(removeLegacyMaestraPods(edited)).toBe(edited);
+    });
+
+    test("links the product to a target matched by its product name", async () => {
+        const result = await prebuild({}, ["ios"]);
+        const project = IOSConfig.XcodeUtils.getPbxproj(result.root);
+        const objects = project.hash.project.objects;
+        const [, nse] = entriesOf(objects.PBXNativeTarget).find(([, t]) => String(t.name).replace(/"/g, "") === NSE) ?? [];
+        nse.name = "PushService";
+        delete nse.packageProductDependencies;
+
+        linkMaestraPackageProducts(project, [{ targetName: NSE, productName: "MaestraNotificationsService" }]);
+
+        expect(nse.packageProductDependencies).toHaveLength(1);
+    });
 });
 
 describe("iOS, plain UNUserNotificationCenter setup", () => {
@@ -256,6 +274,13 @@ describe("iOS App Group options", () => {
         for (const ext of appExtensions) {
             expect(ext.entitlements[APP_GROUPS_KEY]).toEqual([NEW_GROUP, LEGACY_GROUP]);
         }
+    });
+
+    test("removing iosLegacyAppGroup drops MaestraLegacyAppGroup from the app Info.plist on the next prebuild", async () => {
+        const first = await prebuild({ iosLegacyAppGroup: LEGACY_GROUP }, ["ios"]);
+        expect(parsePlist(first.read(APP_INFO_PLIST))[LEGACY_KEY]).toBe(LEGACY_GROUP);
+        const second = await runMods(first.root, {}, ["ios"]);
+        expect(parsePlist(second.read(APP_INFO_PLIST))[LEGACY_KEY]).toBeUndefined();
     });
 
     test("a custom iosAppGroupId replaces the derived groups", async () => {

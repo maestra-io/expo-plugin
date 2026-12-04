@@ -61,7 +61,10 @@ function findOrAddPackageReference(project: PbxProjectLike): string {
 }
 
 function linkProduct(project: PbxProjectLike, packageUuid: string, { targetName, productName }: PackageProductLink): void {
-    const targetEntry = objectsOf(section(project, "PBXNativeTarget")).find(([, t]) => unquote(t.name) === targetName);
+    // Same identity rule as extension creation: a target whose name or product name matches is ours.
+    const targetEntry = objectsOf(section(project, "PBXNativeTarget")).find(
+        ([, t]) => unquote(t.name) === targetName || unquote(t.productName) === targetName
+    );
     if (!targetEntry) {
         throw new Error(`Target ${targetName} not found in the Xcode project`);
     }
