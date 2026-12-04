@@ -72,7 +72,7 @@ function readMaestraOverride(key: 'domain' | 'iosEndpointId' | 'androidEndpointI
   if (typeof maestra !== 'object' || maestra === null || !(key in maestra)) {
     return undefined;
   }
-  const value: unknown = maestra[key];
+  const value: unknown = Reflect.get(maestra, key);
   return typeof value === 'string' ? value : undefined;
 }
 
@@ -86,13 +86,13 @@ const configuration = {
   shouldCreateCustomer: true,
 };
 
-export default function HomeScreen(): JSX.Element {
+export default function HomeScreen(): React.JSX.Element {
   const [deviceUUID, setDeviceUUID] = useState('Empty');
   const [token, setToken] = useState('Empty');
   const [sdkVersion, setSdkVersion] = useState('Empty');
   const [expoPushToken, setExpoPushToken] = useState('');
   const [notification, setNotification] = useState<Notifications.Notification | undefined>(undefined);
-  const [pushData, setPushData] = useState({
+  const [pushData, setPushData] = useState<{ pushUrl: String | null; pushPayload: String | null }>({
     pushUrl: null,
     pushPayload: null,
   })
