@@ -23,8 +23,34 @@ const EXPO_NOTIFICATION_DEPENDENCIES = [
     "io.maestra:mobile-sdk",
     "io.maestra:maestra-firebase",
     "io.maestra:maestra-sdk-starter-core",
-    "com.google.firebase:firebase-messaging",
+    ANDROID_CONSTANTS.FIREBASE_MESSAGING_DEPENDENCY,
 ];
+
+const escapeRegExp = (value: string): string =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Matches by group:artifact so an existing declaration with another (or no) version is kept as is.
+const hasDependency = (gradle: string, dependency: string): boolean => {
+    const [group, artifact] = dependency.split(":");
+    const coordinate = escapeRegExp(`${group}:${artifact}`);
+    return new RegExp(`(['"])${coordinate}(:[^'"]*)?\\1`).test(gradle);
+};
+
+export const addExpoNotificationDependencies = (gradle: string): string => {
+    const missing = EXPO_NOTIFICATION_DEPENDENCIES.filter(
+        (dep) => !hasDependency(gradle, dep),
+    );
+    if (missing.length === 0) {
+        return gradle;
+    }
+    const lines = missing
+        .map((d) => `    ${ANDROID_CONSTANTS.IMPLEMENTATION} '${d}'`)
+        .join("\n");
+    return gradle.replace(
+        /(\s*)dependencies\s*\{/,
+        `$1dependencies {\n${lines}`,
+    );
+};
 
 const resolveServiceSourceContent = (): string | null => {
     const candidates: string[] = [];
@@ -250,20 +276,8 @@ export const withExpoNotification: ConfigPlugin<MaestraPluginProps> = (
     });
 
     config = withAppBuildGradle(config, (buildGradle) => {
-        const before = buildGradle.modResults.contents;
-        const missing = EXPO_NOTIFICATION_DEPENDENCIES.filter(
-            (dep) =>
-                !before.includes(`'${dep}'`) && !before.includes(`"${dep}"`),
-        );
-        if (missing.length === 0) {
-            return buildGradle;
-        }
-        const lines = missing
-            .map((d) => `    ${ANDROID_CONSTANTS.IMPLEMENTATION} '${d}'`)
-            .join("\n");
-        buildGradle.modResults.contents = before.replace(
-            /(\s*)dependencies\s*\{/,
-            `$1dependencies {\n${lines}`,
+        buildGradle.modResults.contents = addExpoNotificationDependencies(
+            buildGradle.modResults.contents,
         );
         return buildGradle;
     });

@@ -1,6 +1,7 @@
 import { AndroidConfig } from "expo/config-plugins";
 import * as path from "path";
 import { ANDROID_PACKAGE, prebuild, silenceConsole } from "./prebuild";
+import { addExpoNotificationDependencies } from "../src/android/withExpoNotification";
 
 silenceConsole();
 
@@ -94,7 +95,8 @@ describe("Android, Firebase with expo-notifications", () => {
         expect(gradle).toContain("implementation 'io.maestra:mobile-sdk'");
         expect(gradle).toContain("implementation 'io.maestra:maestra-firebase'");
         expect(gradle).toContain("implementation 'io.maestra:maestra-sdk-starter-core'");
-        expect(gradle).toContain("implementation 'com.google.firebase:firebase-messaging'");
+        // Versioned: AGP 9 fails the release build on a versionless line; matches Firebase BoM 33.7.0.
+        expect(gradle).toContain("implementation 'com.google.firebase:firebase-messaging:24.1.0'");
     });
 
     test("MaestraExpoFirebaseService is generated in the app package and routes to MaestraCoreStarter", () => {
@@ -115,5 +117,30 @@ describe("Android, Firebase with expo-notifications", () => {
         const maestra = byName[`${ANDROID_PACKAGE}.MaestraExpoFirebaseService`];
         expect(maestra.$["android:exported"]).toBe("false");
         expect(maestra["intent-filter"][0].action[0].$["android:name"]).toBe("com.google.firebase.MESSAGING_EVENT");
+    });
+});
+
+describe("Android, expo-notifications dependencies in app/build.gradle", () => {
+    const gradleWith = (deps: string): string => `android {\n}\n\ndependencies {\n${deps}}\n`;
+
+    test.each([
+        ["unversioned, single quotes", "    implementation 'com.google.firebase:firebase-messaging'\n"],
+        ["other version, double quotes", '    implementation "com.google.firebase:firebase-messaging:23.4.0"\n'],
+    ])("keeps an existing firebase-messaging declaration (%s)", (_, existing) => {
+        const result = addExpoNotificationDependencies(gradleWith(existing));
+        expect(result.split("firebase-messaging").length - 1).toBe(1);
+        expect(result).toContain(existing);
+        expect(result).toContain("implementation 'io.maestra:mobile-sdk'");
+    });
+
+    test("keeps a versioned Maestra SDK declaration", () => {
+        const result = addExpoNotificationDependencies(gradleWith("    implementation 'io.maestra:mobile-sdk:3.0.0'\n"));
+        expect(result.split("io.maestra:mobile-sdk").length - 1).toBe(1);
+    });
+
+    test("adds the versioned firebase-messaging coordinate when absent", () => {
+        const result = addExpoNotificationDependencies(gradleWith(""));
+        expect(result).toContain("implementation 'com.google.firebase:firebase-messaging:24.1.0'");
+        expect(addExpoNotificationDependencies(result)).toBe(result);
     });
 });

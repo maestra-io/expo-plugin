@@ -2,6 +2,7 @@ import plist from "@expo/plist";
 import { IOSConfig } from "expo/config-plugins";
 import { BUNDLE_ID, prebuild, silenceConsole } from "./prebuild";
 import { LEGACY_ENTITLEMENT_GROUP_PREFIX } from "../src/helpers/legacyNames";
+import { applySwiftModifications } from "../src/ios/withAppDelegate";
 
 silenceConsole();
 
@@ -57,6 +58,14 @@ describe("iOS, with expo-notifications and native permission request", () => {
         expect(appDelegate).toContain("Maestra.shared.notificationsRequestAuthorization(granted: granted)");
         expect(appDelegate).toContain("extension AppDelegate: NotificationDelegate");
         expect(appDelegate).toContain("Maestra.shared.isMaestraPush(");
+    });
+
+    test("AppDelegate tracks universal links in the template's continue override", () => {
+        const appDelegate = result.read("ios/HelloWorld/AppDelegate.swift");
+        expect(appDelegate).toContain(
+            "restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void\n  ) -> Bool {\n    Maestra.shared.track(.universalLink(userActivity))\n"
+        );
+        expect(appDelegate.match(/continue userActivity: NSUserActivity/g)).toHaveLength(1);
     });
 
     test("Podfile adds the Maestra pod to the app and MaestraNotifications to both extension targets", () => {
@@ -159,5 +168,147 @@ describe("iOS App Group options", () => {
                 "group.com.example.shared",
             ]);
         }
+    });
+});
+
+describe("iOS universal link tracking in AppDelegate", () => {
+    silenceConsole();
+
+    const TRACK = "Maestra.shared.track(.universalLink(";
+
+    function appDelegateWith(members: string): string {
+        return `import Expo
+
+@main
+class AppDelegate: ExpoAppDelegate {
+  public override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+${members}}
+`;
+    }
+
+    function countOf(contents: string, needle: string): number {
+        return contents.split(needle).length - 1;
+    }
+
+    test("adds a continue override that tracks the link when the AppDelegate has none", () => {
+        const result = applySwiftModifications(appDelegateWith(""), false, false);
+        expect(result).toContain("continue userActivity: NSUserActivity,");
+        expect(result).toContain(`${TRACK}userActivity))\n    return super.application(application, continue: userActivity, restorationHandler: restorationHandler)`);
+        expect(result.trimEnd().endsWith("}")).toBe(true);
+        expect(result.indexOf(TRACK)).toBeLessThan(result.lastIndexOf("}"));
+    });
+
+    test("uses the parameter names an existing override declares", () => {
+        const result = applySwiftModifications(
+            appDelegateWith(`
+  override func application(_: UIApplication, continue activity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    return true
+  }
+`),
+            false,
+            false
+        );
+        expect(result).toContain(`${TRACK}activity))`);
+        expect(countOf(result, "continue activity:")).toBe(1);
+        expect(countOf(result, "continue userActivity:")).toBe(0);
+    });
+
+    test("accepts module-qualified UIApplication and NSUserActivity", () => {
+        const result = applySwiftModifications(
+            appDelegateWith(`
+  override func application(_ app: UIKit.UIApplication, continue userActivity: Foundation.NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    return true
+  }
+`),
+            false,
+            false
+        );
+        expect(countOf(result, TRACK)).toBe(1);
+        expect(countOf(result, "continue userActivity:")).toBe(1);
+    });
+
+    test.each([
+        ["TrackVisitType", "Maestra.shared.track(.universalLink(userActivity))"],
+        ["TrackVisitData", "let data = TrackVisitData()\n    data.universalLink = userActivity\n    Maestra.shared.track(data: data)"],
+    ])("leaves an override that already tracks links via %s alone", (_, tracking) => {
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    ${tracking}
+    return true
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(countOf(result, ".universalLink")).toBe(1);
+        expect(countOf(result, "continue userActivity:")).toBe(1);
+    });
+
+    test("warns and leaves an override it cannot parse instead of adding a second one", () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        const result = applySwiftModifications(
+            appDelegateWith(`
+  override func application(_ application: App, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    return true
+  }
+`),
+            false,
+            false
+        );
+        expect(result).not.toContain(TRACK);
+        expect(countOf(result, "continue userActivity:")).toBe(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("application(_:continue:restorationHandler:)"));
+    });
+
+    test("warns and leaves an override whose activity parameter is unnamed", () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue _: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    return true
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(result).not.toContain(TRACK);
+        expect(countOf(result, "continue _:")).toBe(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Maestra.shared.track(.universalLink(userActivity))"));
+    });
+
+    test.each([
+        ["no comment", ""],
+        ["a comment mentioning return", " // return result"],
+    ])("warns and leaves a single-expression override with an implicit return and %s", (_, comment) => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    super.application(application, continue: userActivity, restorationHandler: restorationHandler)${comment}
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(result).not.toContain(TRACK);
+        expect(countOf(result, "continue userActivity:")).toBe(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Maestra.shared.track(.universalLink(userActivity))"));
+    });
+
+    test.each([
+        ["line", "// Maestra.shared.track(.universalLink(userActivity))"],
+        ["block", "/* Maestra.shared.track(.universalLink(userActivity)) */"],
+    ])("tracks links when the only existing call is in a %s comment", (_, comment) => {
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    ${comment}
+    return true
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(countOf(result, TRACK)).toBe(2);
+        expect(result).toContain(`{\n    ${TRACK}userActivity))\n`);
+    });
+
+    test("is idempotent", () => {
+        const once = applySwiftModifications(appDelegateWith(""), false, false);
+        expect(countOf(applySwiftModifications(once, false, false), TRACK)).toBe(1);
     });
 });

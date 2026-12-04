@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changes
+* iOS: the generated AppDelegate tracks universal links with `Maestra.shared.track(.universalLink(...))` in `application(_:continue:restorationHandler:)`, with or without the Expo SDK 58 scene delegate. An existing override gets the tracking line under its own parameter name; one that already tracks links (`.universalLink(` or `.universalLink =`) is left as is, and one the plugin cannot parse is left as is with a warning.
+* Android: with `usedExpoNotification`, the injected `com.google.firebase:firebase-messaging` dependency is pinned to 24.1.0 (the version Firebase BoM 33.7.0 in the Android SDK resolves), so AGP 9 / Expo SDK 58 release builds no longer fail on a versionless line.
+
 ## [2.0.0] - 2026-12-01
 
 ### Changes
