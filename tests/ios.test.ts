@@ -262,4 +262,50 @@ ${members}}
         expect(countOf(result, "continue userActivity:")).toBe(1);
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("application(_:continue:restorationHandler:)"));
     });
+
+    test("warns and leaves an override whose activity parameter is unnamed", () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue _: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    return true
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(result).not.toContain(TRACK);
+        expect(countOf(result, "continue _:")).toBe(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Maestra.shared.track(.universalLink(userActivity))"));
+    });
+
+    test("warns and leaves a single-expression override with an implicit return", () => {
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    super.application(application, continue: userActivity, restorationHandler: restorationHandler)
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(result).not.toContain(TRACK);
+        expect(countOf(result, "continue userActivity:")).toBe(1);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("Maestra.shared.track(.universalLink(userActivity))"));
+    });
+
+    test.each([
+        ["line", "// Maestra.shared.track(.universalLink(userActivity))"],
+        ["block", "/* Maestra.shared.track(.universalLink(userActivity)) */"],
+    ])("tracks links when the only existing call is in a %s comment", (_, comment) => {
+        const source = appDelegateWith(`
+  override func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+    ${comment}
+    return true
+  }
+`);
+        const result = applySwiftModifications(source, false, false);
+        expect(countOf(result, TRACK)).toBe(2);
+        expect(result).toContain(`{\n    ${TRACK}userActivity))\n`);
+    });
+
+    test("is idempotent", () => {
+        const once = applySwiftModifications(appDelegateWith(""), false, false);
+        expect(countOf(applySwiftModifications(once, false, false), TRACK)).toBe(1);
+    });
 });
