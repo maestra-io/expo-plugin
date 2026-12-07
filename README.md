@@ -57,6 +57,7 @@ Every option is optional. The plugin rejects unknown options and options of the 
 | `androidChannelId` | `string` | none | ID of the default Android notification channel. |
 | `androidChannelName` | `string` | none | Name of the default Android notification channel. |
 | `androidChannelDescription` | `string` | none | Description of the default Android notification channel. |
+| `androidLegacyDatabaseName` | `string` | none | Name of the database the app used before the SDK rename, for example `mindbox_db`. The plugin writes it to the `io.maestra.sdk.LEGACY_DATABASE_NAME` meta-data of the application in `AndroidManifest.xml`, so the Android SDK carries the stored data over. A file name only: letters, digits, `.`, `_` and `-`. Leave it unset for apps that never shipped the pre-rename SDK. |
 | `smallIcon` | `string` | none | Path to the Android notification icon (`.png` or `.xml`), relative to the project root. |
 | `smallIconAccentColor` | `string` | none | Accent color of the Android notification icon, for example `#5DA600`. |
 | `iosMode` | `"development" \| "production"` | `"development"` | APNs environment written to the `aps-environment` entitlement. |
@@ -73,7 +74,7 @@ Every option is optional. The plugin rejects unknown options and options of the 
 
 From plugin 2.x: update to `maestra-sdk` 4.x and Expo SDK 58 or later, then run `npx expo prebuild --clean`. Without `--clean` the plugin also removes the Maestra pods 2.x put into the `Podfile`. If you set `iosLegacyAppGroup: false`, remove it; if you relied on the old default, set `iosLegacyAppGroup` to that group (see below).
 
-From an app that shipped the pre-rename SDK: set `iosLegacyAppGroup` to the App Group that app used, so on-device data moves over on iOS. On Android, data migration is configured with the `io.maestra.sdk.LEGACY_DATABASE_NAME` manifest meta-data; the plugin doesn't set it, so add it to `AndroidManifest.xml` yourself (for example with your own config plugin) if you need it.
+From an app that shipped the pre-rename SDK: set `iosLegacyAppGroup` to the App Group that app used and `androidLegacyDatabaseName` to the database it used (`mindbox_db` for the previous SDK), so on-device data moves over on both platforms. The plugin writes both on every prebuild, so they survive `npx expo prebuild --clean`; remove any `io.maestra.sdk.LEGACY_DATABASE_NAME` meta-data you added to `AndroidManifest.xml` by hand or with your own config plugin.
 
 ## Example app
 

@@ -10,6 +10,7 @@ export type MaestraPluginProps = {
     androidChannelId?: string;
     androidChannelName?: string;
     androidChannelDescription?: string;
+    androidLegacyDatabaseName?: string;
     smallIcon?: string;
     smallIconAccentColor?: string;
     iosMode?: "development" | "production";

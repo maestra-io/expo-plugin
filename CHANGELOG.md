@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.0.1] - 2026-12-07
+
+### Changes
+* Android: new optional `androidLegacyDatabaseName`, the name of the database the app used before the rename (`mindbox_db` for the previous SDK). When set, the plugin writes it to the `io.maestra.sdk.LEGACY_DATABASE_NAME` application meta-data in `AndroidManifest.xml`, so the Android SDK carries the stored data over and the entry survives `npx expo prebuild --clean`. Nothing is added without it, and an entry from an earlier prebuild is removed. It must be a file name: letters, digits, `.`, `_` and `-`.
+
 ## [4.0.0] - 2026-12-05
 
 ### Changes

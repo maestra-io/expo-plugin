@@ -6,6 +6,7 @@ const MAESTRA_PLUGIN_PROPS = [
   "androidChannelId",
   "androidChannelName",
   "androidChannelDescription",
+  "androidLegacyDatabaseName",
   "smallIcon",
   "smallIconAccentColor",
   "nativeRequestPermission",
@@ -22,6 +23,8 @@ const MAESTRA_PLUGIN_PROPS = [
 const VALID_ANDROID_PROVIDERS = ["firebase"] as const;
 const VALID_IOS_MODES = ["development", "production"] as const;
 const LEGACY_APP_GROUP_REGEX = /^group\.[^\s,]+$/;
+// A plain file name: no path separators, and not "." or "..".
+const LEGACY_DATABASE_NAME_REGEX = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
 function validateStringProp(value: unknown, propName: string): void {
   if (value && typeof value !== "string") {
@@ -47,6 +50,19 @@ function validateLegacyAppGroup(value: unknown): void {
     throw new Error(
       "Maestra Expo Plugin: 'iosLegacyAppGroup' must be the full id of the App Group the app used before, " +
       `starting with "group." (for example "group.com.example.app"). Got: ${JSON.stringify(value)}.`
+    );
+  }
+}
+
+// The SDK opens the database by this name; a typo would silently skip the data migration.
+function validateLegacyDatabaseName(value: unknown): void {
+  if (value === undefined) {
+    return;
+  }
+  if (typeof value !== "string" || !LEGACY_DATABASE_NAME_REGEX.test(value)) {
+    throw new Error(
+      "Maestra Expo Plugin: 'androidLegacyDatabaseName' must be the file name of the database the app used before, " +
+      `made of letters, digits, ".", "_" and "-" (for example "mindbox_db"). Got: ${JSON.stringify(value)}.`
     );
   }
 }
@@ -103,6 +119,7 @@ export function validatePluginProps(props: MaestraPluginProps): void {
   validateStringProp(props.androidChannelId, "androidChannelId");
   validateStringProp(props.androidChannelName, "androidChannelName");
   validateStringProp(props.androidChannelDescription, "androidChannelDescription");
+  validateLegacyDatabaseName(props.androidLegacyDatabaseName);
   validateStringProp(props.smallIcon, "smallIcon");
   validateStringProp(props.smallIconAccentColor, "smallIconAccentColor");
   validateBooleanProp(props.nativeRequestPermission, "nativeRequestPermission");
