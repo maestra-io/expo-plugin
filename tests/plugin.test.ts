@@ -65,10 +65,22 @@ describe("prop validation", () => {
             );
         }
     });
+
+    test("accepts androidLegacyDatabaseName only as a database file name", () => {
+        expect(() => api.validatePluginProps({ androidLegacyDatabaseName: "mindbox_db" })).not.toThrow();
+        expect(() => api.validatePluginProps({ androidLegacyDatabaseName: "_db" })).not.toThrow();
+        expect(() => api.validatePluginProps({ androidLegacyDatabaseName: "legacy-v2.db" })).not.toThrow();
+        const invalidNames = ["", "  ", ".", "..", "a/b", "a\\b", "../db", "a b", "123", "1.5", "0x1F", "true", "False"];
+        for (const invalid of [...invalidNames, true, 1]) {
+            expect(() => api.validatePluginProps({ androidLegacyDatabaseName: invalid } as any)).toThrow(
+                /^Maestra Expo Plugin: 'androidLegacyDatabaseName' must be the file name of the database/
+            );
+        }
+    });
 });
 
 describe("generated native projects", () => {
-    test("never mention the old brand without iosLegacyAppGroup", async () => {
+    test("never mention the old brand without iosLegacyAppGroup and androidLegacyDatabaseName", async () => {
         const result = await prebuild({
             androidPushProviders: ["firebase"],
             googleServicesFilePath: "./credentials/google-services.json",

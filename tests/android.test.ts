@@ -1,6 +1,6 @@
 import { AndroidConfig } from "expo/config-plugins";
 import * as path from "path";
-import { ANDROID_PACKAGE, prebuild, silenceConsole } from "./prebuild";
+import { ANDROID_PACKAGE, prebuild, runMods, silenceConsole } from "./prebuild";
 import { addExpoNotificationDependencies } from "../src/android/withExpoNotification";
 
 silenceConsole();
@@ -10,12 +10,43 @@ const PROJECT_GRADLE = "android/build.gradle";
 const MANIFEST = "android/app/src/main/AndroidManifest.xml";
 const VALUES = "android/app/src/main/res/values";
 const SERVICE_FILE = "android/app/src/main/java/com/helloworld/MaestraExpoFirebaseService.kt";
+const LEGACY_DATABASE_META_DATA = "io.maestra.sdk.LEGACY_DATABASE_NAME";
 
 async function readMainApplication(root: string): Promise<any> {
     const manifest = await AndroidConfig.Manifest.readAndroidManifestAsync(path.join(root, MANIFEST));
     return AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
 }
 
+async function readMetaData(root: string): Promise<Record<string, string | undefined>> {
+    const manifest = await AndroidConfig.Manifest.readAndroidManifestAsync(path.join(root, MANIFEST));
+    const metaData = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest)["meta-data"] ?? [];
+    return Object.fromEntries(metaData.map((m) => [m.$["android:name"], m.$["android:value"]]));
+}
+
+describe("Android legacy database option", () => {
+    test("androidLegacyDatabaseName writes the LEGACY_DATABASE_NAME meta-data", async () => {
+        const result = await prebuild({ androidLegacyDatabaseName: "mindbox_db" }, ["android"]);
+        expect((await readMetaData(result.root))[LEGACY_DATABASE_META_DATA]).toBe("mindbox_db");
+        expect(result.read(MANIFEST).split(LEGACY_DATABASE_META_DATA).length - 1).toBe(1);
+    });
+
+    test("no LEGACY_DATABASE_NAME meta-data without androidLegacyDatabaseName", async () => {
+        const result = await prebuild({}, ["android"]);
+        expect(result.read(MANIFEST)).not.toContain(LEGACY_DATABASE_META_DATA);
+    });
+
+    test("a hand-added LEGACY_DATABASE_NAME meta-data is kept without androidLegacyDatabaseName", async () => {
+        const first = await prebuild({}, ["android"]);
+        const manifestPath = path.join(first.root, MANIFEST);
+        const manifest = await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath);
+        const mainApp = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
+        AndroidConfig.Manifest.addMetaDataItemToMainApplication(mainApp, LEGACY_DATABASE_META_DATA, "mindbox_db");
+        await AndroidConfig.Manifest.writeAndroidManifestAsync(manifestPath, manifest);
+
+        const second = await runMods(first.root, {}, ["android"]);
+        expect((await readMetaData(second.root))[LEGACY_DATABASE_META_DATA]).toBe("mindbox_db");
+    });
+});
 
 describe("Android, Firebase without expo-notifications", () => {
     let result: Awaited<ReturnType<typeof prebuild>>;

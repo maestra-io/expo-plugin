@@ -12,6 +12,7 @@ export const ANDROID_CONSTANTS = {
     GOOGLE_SERVICES_PLUGIN_STRING: "com.google.gms.google-services",
     GOOGLE_SERVICES_PLUGIN: "apply plugin: 'com.google.gms.google-services'",
     FIREBASE_MESSAGING_DEPENDENCY: `com.google.firebase:firebase-messaging:${VERSIONS.FIREBASE_MESSAGING}`,
+    LEGACY_DATABASE_NAME_META_DATA: "io.maestra.sdk.LEGACY_DATABASE_NAME",
 } as const;
 
 
