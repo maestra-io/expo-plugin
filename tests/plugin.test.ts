@@ -68,8 +68,10 @@ describe("prop validation", () => {
 
     test("accepts androidLegacyDatabaseName only as a database file name", () => {
         expect(() => api.validatePluginProps({ androidLegacyDatabaseName: "mindbox_db" })).not.toThrow();
+        expect(() => api.validatePluginProps({ androidLegacyDatabaseName: "_db" })).not.toThrow();
         expect(() => api.validatePluginProps({ androidLegacyDatabaseName: "legacy-v2.db" })).not.toThrow();
-        for (const invalid of ["", "  ", ".", "..", "a/b", "a\\b", "../db", "a b", true, 1]) {
+        const invalidNames = ["", "  ", ".", "..", "a/b", "a\\b", "../db", "a b", "123", "1.5", "0x1F", "true", "False"];
+        for (const invalid of [...invalidNames, true, 1]) {
             expect(() => api.validatePluginProps({ androidLegacyDatabaseName: invalid } as any)).toThrow(
                 /^Maestra Expo Plugin: 'androidLegacyDatabaseName' must be the file name of the database/
             );

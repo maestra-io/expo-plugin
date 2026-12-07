@@ -23,8 +23,11 @@ const MAESTRA_PLUGIN_PROPS = [
 const VALID_ANDROID_PROVIDERS = ["firebase"] as const;
 const VALID_IOS_MODES = ["development", "production"] as const;
 const LEGACY_APP_GROUP_REGEX = /^group\.[^\s,]+$/;
-// A plain file name: no path separators, and not "." or "..".
-const LEGACY_DATABASE_NAME_REGEX = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+// A plain file name: no path separators, and not "." or "..". It goes into the manifest as a literal
+// android:value, which Android parses as Integer/Float/Boolean when it looks like a number or true/false;
+// getString() then returns null and the migration silently doesn't run. Hence no leading digit and no true/false.
+const LEGACY_DATABASE_NAME_REGEX = /^[A-Za-z_][A-Za-z0-9._-]*$/;
+const RESERVED_LEGACY_DATABASE_NAMES = ["true", "false"];
 
 function validateStringProp(value: unknown, propName: string): void {
   if (value && typeof value !== "string") {
@@ -59,10 +62,15 @@ function validateLegacyDatabaseName(value: unknown): void {
   if (value === undefined) {
     return;
   }
-  if (typeof value !== "string" || !LEGACY_DATABASE_NAME_REGEX.test(value)) {
+  if (
+    typeof value !== "string" ||
+    !LEGACY_DATABASE_NAME_REGEX.test(value) ||
+    RESERVED_LEGACY_DATABASE_NAMES.includes(value.toLowerCase())
+  ) {
     throw new Error(
       "Maestra Expo Plugin: 'androidLegacyDatabaseName' must be the file name of the database the app used before, " +
-      `made of letters, digits, ".", "_" and "-" (for example "mindbox_db"). Got: ${JSON.stringify(value)}.`
+      'starting with a letter or "_", followed by letters, digits, ".", "_" and "-", and not "true" or "false" ' +
+      `(for example "mindbox_db"). Got: ${JSON.stringify(value)}.`
     );
   }
 }
