@@ -35,11 +35,16 @@ describe("Android legacy database option", () => {
         expect(result.read(MANIFEST)).not.toContain(LEGACY_DATABASE_META_DATA);
     });
 
-    test("removing androidLegacyDatabaseName drops the meta-data on the next prebuild", async () => {
-        const first = await prebuild({ androidLegacyDatabaseName: "mindbox_db" }, ["android"]);
-        expect((await readMetaData(first.root))[LEGACY_DATABASE_META_DATA]).toBe("mindbox_db");
+    test("a hand-added LEGACY_DATABASE_NAME meta-data is kept without androidLegacyDatabaseName", async () => {
+        const first = await prebuild({}, ["android"]);
+        const manifestPath = path.join(first.root, MANIFEST);
+        const manifest = await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath);
+        const mainApp = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
+        AndroidConfig.Manifest.addMetaDataItemToMainApplication(mainApp, LEGACY_DATABASE_META_DATA, "mindbox_db");
+        await AndroidConfig.Manifest.writeAndroidManifestAsync(manifestPath, manifest);
+
         const second = await runMods(first.root, {}, ["android"]);
-        expect(second.read(MANIFEST)).not.toContain(LEGACY_DATABASE_META_DATA);
+        expect((await readMetaData(second.root))[LEGACY_DATABASE_META_DATA]).toBe("mindbox_db");
     });
 });
 
