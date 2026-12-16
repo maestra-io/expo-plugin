@@ -61,5 +61,13 @@
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.74.0"
+  },
+  "resolutions": {
+    "**/@expo/cli/glob": "^14.0.6",
+    "**/@expo/config-plugins/glob": "^14.0.6",
+    "**/@expo/config/glob": "^14.0.6",
+    "**/@expo/fingerprint/glob": "^14.0.6",
+    "**/@expo/metro-config/glob": "^14.0.6",
+    "**/@expo/fingerprint/minimatch": "^11.0.12"
   }
 }
